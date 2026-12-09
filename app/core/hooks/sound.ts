@@ -3,6 +3,7 @@ import { useSettingStore } from '../stores/setting'
 import { ref } from 'vue'
 
 import { ENV, PronunciationApi, SoundFileOptions } from '../config/env'
+import { mossIsReady, mossSpeak, mossCancel } from '../moss'
 import { Toast } from '@/base'
 
 /**
@@ -163,6 +164,7 @@ function getCachedWordAudio(): HTMLAudioElement | null {
 export function cancelWordPracticeAudio() {
   wordPlaybackGeneration++
   ttsPlaybackGeneration++
+  mossCancel()
   if (typeof speechSynthesis !== 'undefined') {
     speechSynthesis.pause()
     speechSynthesis.cancel()
@@ -209,6 +211,24 @@ export function usePlayWordAudio() {
       }, 5000)
     }
     // console.log('playAudio-handle', handle, playbackRate)
+    // 本地语音优先（设置里切到「系统语音」则走原链路）：MOSS 引擎就绪时不再走在线发音 API
+    if (mossIsReady() && settingStore.voiceEngine !== 'system') {
+      onPlay?.()
+      mossSpeak(word, {
+        rate: playbackRate,
+        volume: settingStore.wordSoundVolume / 100,
+        onEnd: () => {
+          if (generation !== wordPlaybackGeneration) return
+          onEnd?.()
+        },
+        // 失败语义与系统 TTS 回退一致：也调 onEnd，不让练习流程卡住
+        onError: () => {
+          if (generation !== wordPlaybackGeneration) return
+          onEnd?.()
+        },
+      })
+      return
+    }
     let url = `${PronunciationApi}${word}&type=2`
     if (settingStore.soundType === 'uk') {
       url = `${PronunciationApi}${word}&type=1`
@@ -256,8 +276,25 @@ export function useTTsPlayAudio() {
   const settingStore = useSettingStore()
 
   function play(text: string, options: TTsPlayOptions = {}) {
-    if (!text || typeof speechSynthesis === 'undefined') return
+    if (!text) return
     const generation = ++ttsPlaybackGeneration
+    // 本地语音优先（设置里切到「系统语音」则走系统语音合成）
+    if (mossIsReady() && settingStore.voiceEngine !== 'system') {
+      mossSpeak(text, {
+        rate: options.rate ?? settingStore.wordSoundSpeed,
+        volume: options.volume ?? settingStore.wordSoundVolume / 100,
+        onEnd: () => {
+          if (generation !== ttsPlaybackGeneration) return
+          options.onEnd?.()
+        },
+        onError: () => {
+          if (generation !== ttsPlaybackGeneration) return
+          options.onEnd?.()
+        },
+      })
+      return
+    }
+    if (typeof speechSynthesis === 'undefined') return
     speechSynthesis.cancel() // 防止 Chrome 队列卡死
     let msg = new SpeechSynthesisUtterance(text)
     msg.rate = options.rate ?? settingStore.wordSoundSpeed

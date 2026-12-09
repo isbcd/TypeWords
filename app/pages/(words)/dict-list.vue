@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { _nextTick, groupBy, isMobile, loadJsLib, resourceWrap, useNav } from '@/core/utils'
-import { BackIcon, BaseButton, BaseIcon, BaseInput, BasePage } from '@/base'
+import { BackIcon, BaseButton, BaseIcon, BaseInput, BasePage, Toast } from '@/base'
 import type { DictResource } from '@/core/types/types.ts'
 import { useRuntimeStore } from '@/core/stores/runtime.ts'
 import Empty from '@/components/Empty.vue'
@@ -59,6 +59,56 @@ const groupedByCategoryAndTag = $computed(() => {
 
 let showSearchInput = $ref(false)
 let searchKey = $ref('')
+
+// ---- 从磁盘导入词库 ----
+// 选择词库 JSON（单词数组，与官方词库文件同格式）→ 校验 → 挂进书单。
+// 走自定义词库同一条持久化通道（store.word.bookList），重启不丢、可编辑、可收藏单词。
+let importing = $ref(false)
+
+function triggerImport() {
+  ;(document.getElementById('moss-dict-import') as HTMLInputElement | null)?.click()
+}
+
+async function onImportFiles(e: Event) {
+  const input = e.target as HTMLInputElement
+  const files = Array.from(input.files ?? [])
+  input.value = ''
+  if (!files.length || importing) return
+  importing = true
+  let ok = 0
+  for (const f of files) {
+    try {
+      const raw = JSON.parse(await f.text())
+      if (!Array.isArray(raw) || !raw.length || typeof raw[0]?.word !== 'string') {
+        throw new Error('不是词库文件（应为单词 JSON 数组）')
+      }
+      const name = f.name.replace(/\.json$/i, '')
+      if (store.word.bookList.some(b => b.name === name)) {
+        Toast.warning(`书单里已有「${name}」，跳过`)
+        continue
+      }
+      store.word.bookList.push(
+        getDefaultDict({
+          id: 'imported-' + Date.now() + '-' + ok,
+          name,
+          description: `从磁盘导入的词库，共 ${raw.length} 词`,
+          length: raw.length,
+          category: '导入',
+          tags: ['导入'],
+          language: 'en',
+          translateLanguage: 'zh_CN',
+          custom: true,
+          words: raw,
+        }),
+      )
+      ok++
+    } catch (err: any) {
+      Toast.error(`「${f.name}」导入失败：${err?.message ?? err}`)
+    }
+  }
+  importing = false
+  if (ok) Toast.success(`已导入 ${ok} 本词库`)
+}
 
 const searchList = computed<any[]>(() => {
   if (searchKey) {
@@ -120,6 +170,15 @@ watch(dict_list, val => {
         </div>
         <div class="py-1 flex flex-1 justify-end" v-else>
           <span class="page-title absolute w-full center">{{ $t('dict_list') }}</span>
+          <BaseButton class="z-1 mr-2" @click="triggerImport">导入词库</BaseButton>
+          <input
+            id="moss-dict-import"
+            type="file"
+            accept=".json,application/json"
+            multiple
+            style="display: none"
+            @change="onImportFiles"
+          />
           <BaseIcon :title="$t('search')" @click="showSearchInput = true" class="z-1" icon="fluent:search-24-regular">
             <IconFluentSearch24Regular />
           </BaseIcon>

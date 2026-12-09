@@ -66,6 +66,16 @@ const currentTtsVoice = computed({
 
 const exampleText = 'How are you? I am fine, thank you. And you?'
 
+// ---- 发音引擎切换：本地 AI 语音（MOSS，离线）/ 系统语音（原方式）----
+const voiceEngineMoss = computed({
+  get: () => settingStore.voiceEngine !== 'system',
+  set: (v: boolean) => {
+    settingStore.voiceEngine = v ? 'moss' : 'system'
+    // 切回本地语音时若引擎还没加载（比如启动时选了系统语音跳过了预加载），这里补触发
+    if (v) import('@/core/moss').then(m => m.ensureMossLoaded().catch(() => {}))
+  },
+})
+
 function previewTtsVoice(voiceName: string) {
   if (typeof speechSynthesis === 'undefined') return
   speechSynthesis.cancel()
@@ -106,6 +116,9 @@ function previewTtsVoice(voiceName: string) {
     <!-- 单词发音 -->
     <SettingItem :mainTitle="$t('word_pronunciation')" />
 
+    <SettingItem title="本地 AI 语音发音" desc="单词、例句、课文用本地 MOSS 模型离线合成朗读；关闭后使用系统语音（原方式）">
+      <Switch v-model="voiceEngineMoss" />
+    </SettingItem>
     <SettingItem :title="$t('word_auto_pronunciation')">
       <Switch v-model="settingStore.wordSound" />
     </SettingItem>
