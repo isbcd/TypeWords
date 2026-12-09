@@ -7,9 +7,11 @@ const props = defineProps<{
   category: string,
   groupByTag: any,
   selectId: string
+  allowDelete?: boolean
 }>()
 const emit = defineEmits<{
   selectDict: [val: { dict: DictResource, index: number }]
+  del: [val: { dict: DictResource, index: number }]
   detail: [],
 }>()
 const tagList = $computed(() => Object.keys(props.groupByTag))
@@ -38,6 +40,8 @@ watch(() => props.groupByTag, () => {
 
     <DictList
         @selectDict="e => emit('selectDict',e)"
+        @del="e => emit('del',e)"
+        :allow-delete="allowDelete"
         :list="list"
         :select-id="selectId"/>
   </div>

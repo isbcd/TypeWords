@@ -113,6 +113,19 @@ async function onImportFiles(e: Event) {
   if (ok) Toast.success(`已导入 ${ok} 本词库`)
 }
 
+function onDelDict({ dict }) {
+  const list = store.word.bookList
+  const idx = list.findIndex(b => b.id === dict.id)
+  if (idx < 0) return
+  list.splice(idx, 1)
+  if (store.word.studyIndex === idx) {
+    store.word.studyIndex = -1
+  } else if (store.word.studyIndex > idx) {
+    store.word.studyIndex--
+  }
+  Toast.success(`已删除「${dict.name}」`)
+}
+
 const searchList = computed<any[]>(() => {
   if (searchKey) {
     let s = searchKey.toLowerCase()
@@ -201,7 +214,9 @@ watch(dict_list, val => {
         <DictGroup
           v-for="item in groupedByCategoryAndTag"
           :select-id="store.sdict.id"
+          :allow-delete="item[0] === '导入'"
           @selectDict="selectDict"
+          @del="onDelDict"
           quantifier="词"
           :groupByTag="item[1]"
           :category="item[0]"

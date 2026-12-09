@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { Dict } from '@/core/types'
-import { Checkbox, Progress } from '@/base'
+import { Checkbox, PopConfirm, Progress } from '@/base'
 import { withAppBaseURL } from '@/core/utils/base-url'
 
 interface IProps {
@@ -12,16 +12,19 @@ interface IProps {
   selected?: boolean
   showProgress?: boolean
   isUser?: boolean //是否是用户的词典
+  showDelete?: boolean //自定义词库卡片显示删除按钮
 }
 
 const props = withDefaults(defineProps<IProps>(), {
   showProgress: true,
   isUser: false,
+  showDelete: false,
 })
 
 const emit = defineEmits<{
   check: []
   click: []
+  del: []
 }>()
 
 const progress = $computed(() => {
@@ -74,6 +77,9 @@ function handleClick(e: MouseEvent) {
       />
       <div class="custom z-1" v-if="item.custom">{{ $t('custom') }}</div>
       <div class="system z-1" v-else-if="item.system">内置</div>
+      <PopConfirm v-if="showDelete && item?.custom" title="删除这本导入的词库？" @confirm="emit('del')">
+        <div class="del-btn z-2" title="删除">&times;</div>
+      </PopConfirm>
       <!--      <div class="custom bg-red! color-white z-1" v-else-if="item.update">更新中</div>-->
       <!--      <div class="sync bg-red! color-white z-1" v-if="!item.sync && isUser && !showCheckbox">未同步</div>-->
     </div>
@@ -130,5 +136,24 @@ function handleClick(e: MouseEvent) {
   left: -22px;
   top: unset;
   right: unset;
+}
+
+.del-btn {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.4);
+  color: #fff;
+  font-size: 13px;
+  line-height: 18px;
+  text-align: center;
+  cursor: pointer;
+
+  &:hover {
+    background: #f56c6c;
+  }
 }
 </style>

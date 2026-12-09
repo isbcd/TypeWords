@@ -6,6 +6,7 @@ defineProps<{
   list?: Partial<Dict>[],
   selectId?: string
   quantifier?: string
+  allowDelete?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -21,6 +22,8 @@ const emit = defineEmits<{
   <div class="flex gap-4 flex-wrap">
     <Book v-for="(dict,index) in list"
           :is-add="false"
+          :show-delete="allowDelete"
+          @del="emit('del',{dict,index})"
           @click="emit('selectDict',{dict,index})"
           :quantifier="quantifier"
           :item="dict"/>
