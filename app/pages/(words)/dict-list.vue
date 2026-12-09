@@ -52,8 +52,11 @@ const groupedByCategoryAndTag = $computed(() => {
   for (const [key, value] of Object.entries(groupByCategory)) {
     data.push([key, groupByDictTags(value)])
   }
-  // ;[data[2], data[3]] = [data[3], data[2]]
-  // console.log('data', data)
+  // 导入的词库存在用户书单（store.word.bookList）里，不在静态目录中，需并进来展示
+  const imported = store.word.bookList.filter(b => b.custom)
+  if (imported.length) {
+    data.push(['导入', groupByDictTags(imported)])
+  }
   return data
 })
 
