@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { _nextTick, groupBy, isMobile, loadJsLib, resourceWrap, useNav } from '@/core/utils'
+import { withAppBaseURL } from '@/core/utils/base-url'
 import { BackIcon, BaseButton, BaseIcon, BaseInput, BasePage, Toast } from '@/base'
 import type { DictResource } from '@/core/types/types.ts'
 import { useRuntimeStore } from '@/core/stores/runtime.ts'
@@ -72,12 +73,29 @@ function triggerImport() {
   ;(document.getElementById('moss-dict-import') as HTMLInputElement | null)?.click()
 }
 
+// 完整词库目录（240 条元数据）：按文件名找回原词库的名称/分类/标签
+let catalogIndex: Map<string, any> | null = null
+async function loadCatalogIndex() {
+  if (catalogIndex) return catalogIndex
+  try {
+    const res = await fetch(withAppBaseURL('list/word-catalog.json'))
+    const list: any[] = res.ok ? await res.json() : []
+    catalogIndex = new Map(
+      list.filter(e => e.url).map(e => [String(e.url).toLowerCase().split('/').pop() as string, e]),
+    )
+  } catch {
+    catalogIndex = new Map()
+  }
+  return catalogIndex
+}
+
 async function onImportFiles(e: Event) {
   const input = e.target as HTMLInputElement
   const files = Array.from(input.files ?? [])
   input.value = ''
   if (!files.length || importing) return
   importing = true
+  const index = await loadCatalogIndex()
   let ok = 0
   for (const f of files) {
     try {
@@ -85,7 +103,10 @@ async function onImportFiles(e: Event) {
       if (!Array.isArray(raw) || !raw.length || typeof raw[0]?.word !== 'string') {
         throw new Error('不是词库文件（应为单词 JSON 数组）')
       }
-      const name = f.name.replace(/\.json$/i, '')
+      const fallbackName = f.name.replace(/\.json$/i, '')
+      // 文件名能对上完整目录的，用原词库的元数据（名称/分类/标签/简介）
+      const meta = index?.get(f.name.toLowerCase())
+      const name = meta?.name || fallbackName
       if (store.word.bookList.some(b => b.name === name)) {
         Toast.warning(`书单里已有「${name}」，跳过`)
         continue
@@ -93,13 +114,14 @@ async function onImportFiles(e: Event) {
       store.word.bookList.push(
         getDefaultDict({
           id: 'imported-' + Date.now() + '-' + ok,
+          enName: meta?.enName || fallbackName,
           name,
-          description: `从磁盘导入的词库，共 ${raw.length} 词`,
+          description: meta?.description || `从磁盘导入的词库，共 ${raw.length} 词`,
           length: raw.length,
-          category: '导入',
-          tags: ['导入'],
-          language: 'en',
-          translateLanguage: 'zh_CN',
+          category: meta?.category || '导入',
+          tags: meta?.tags?.length ? meta.tags : ['导入'],
+          language: meta?.language || 'en',
+          translateLanguage: meta?.translateLanguage || 'zh_CN',
           custom: true,
           words: raw,
         }),
@@ -111,6 +133,11 @@ async function onImportFiles(e: Event) {
   }
   importing = false
   if (ok) Toast.success(`已导入 ${ok} 本词库`)
+}
+
+// 分组里只要有一本是导入的，就开启删除按钮（Book 卡片自身只对 custom 显示）
+function groupHasCustom(groupByTag: Record<string, any[]>) {
+  return Object.values(groupByTag ?? {}).some(tags => tags.some(d => d?.custom))
 }
 
 function onDelDict({ dict }) {
@@ -214,7 +241,7 @@ watch(dict_list, val => {
         <DictGroup
           v-for="item in groupedByCategoryAndTag"
           :select-id="store.sdict.id"
-          :allow-delete="item[0] === '导入'"
+          :allow-delete="groupHasCustom(item[1])"
           @selectDict="selectDict"
           @del="onDelDict"
           quantifier="词"
