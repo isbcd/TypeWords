@@ -203,6 +203,18 @@ async function loadEngine() {
   console.info(`[moss] 本地语音引擎就绪（${where}），加载用时 ${((performance.now() - t0) / 1000).toFixed(1)} 秒`)
 }
 
+/** 固定 AI 音色预设（相当于机器音色；value 对应 manifest builtin_voices 的 voice 名，'auto' = 按文本自动选） */
+export const MOSS_VOICE_PRESETS = [
+  { value: 'auto', label: '自动（中文→ Junhao，英文→ Ava）' },
+  { value: 'Ava', label: 'Ava · 英文女声' },
+  { value: 'Bella', label: 'Bella · 英文女声' },
+  { value: 'Adam', label: 'Adam · 英文男声（新闻）' },
+  { value: 'Nathan', label: 'Nathan · 英文男声' },
+  { value: 'Trump', label: 'Trump · 英文男声' },
+  { value: 'Junhao', label: 'Junhao · 中文男声' },
+  { value: 'Xiaoyu', label: 'Xiaoyu · 中文女声' },
+]
+
 /** 中文走 Junhao、其余走 Ava（官方内置音色，均为预编码参考码） */
 function autoVoice(text: string) {
   return /[\u4e00-\u9fff]/.test(text) ? 'Junhao' : 'Ava'
@@ -262,12 +274,14 @@ export async function mossSpeak(text: string, opts: MossSpeakOptions = {}) {
   try {
     if (!state) await ensureMossLoaded()
     if (token !== generation) return
-    const key = isSingleWord(text) ? text.trim().toLowerCase() : ''
+    const voiceName = opts.voice && opts.voice !== 'auto' ? opts.voice : autoVoice(text)
+    // 缓存键含音色：切换音色预设后不能命中旧音色的缓存
+    const key = isSingleWord(text) ? voiceName + ':' + text.trim().toLowerCase() : ''
     let url: string
     if (key && wordCache.has(key)) {
       url = wordCache.get(key)!
     } else {
-      const blob = await generate(text, opts.voice ?? autoVoice(text))
+      const blob = await generate(text, voiceName)
       if (token !== generation) return
       url = URL.createObjectURL(blob)
       if (key) {

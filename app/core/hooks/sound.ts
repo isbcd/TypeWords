@@ -215,6 +215,7 @@ export function usePlayWordAudio() {
     if (mossIsReady() && settingStore.voiceEngine !== 'system') {
       onPlay?.()
       mossSpeak(word, {
+        voice: settingStore.mossVoice,
         rate: playbackRate,
         volume: settingStore.wordSoundVolume / 100,
         onEnd: () => {
@@ -281,6 +282,7 @@ export function useTTsPlayAudio() {
     // 本地语音优先（设置里切到「系统语音」则走系统语音合成）
     if (mossIsReady() && settingStore.voiceEngine !== 'system') {
       mossSpeak(text, {
+        voice: settingStore.mossVoice,
         rate: options.rate ?? settingStore.wordSoundSpeed,
         volume: options.volume ?? settingStore.wordSoundVolume / 100,
         onEnd: () => {

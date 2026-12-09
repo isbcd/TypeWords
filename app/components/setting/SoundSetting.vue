@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { Option, Select, Slider, Switch, VolumeIcon } from '@/base'
+import { MOSS_VOICE_PRESETS } from '@/core/moss'
 import SettingItem from './SettingItem.vue'
 import SoundMasterControl from './SoundMasterControl.vue'
 import { useSettingStore } from '@/core/stores/setting.ts'
@@ -76,6 +77,13 @@ const voiceEngineMoss = computed({
   },
 })
 
+// ---- AI 音色试听：与真实发音同一条生成管线 ----
+function previewMossVoice(voiceName: string) {
+  import('@/core/moss').then(m =>
+    m.mossSpeak(exampleText, { voice: voiceName }),
+  )
+}
+
 function previewTtsVoice(voiceName: string) {
   if (typeof speechSynthesis === 'undefined') return
   speechSynthesis.cancel()
@@ -119,6 +127,22 @@ function previewTtsVoice(voiceName: string) {
       desc="控制全部发音——单词、例句、课文：开＝AI 生成（本地 MOSS 模型离线合成）；关＝机器语音（系统/在线，原方式）"
     >
       <Switch v-model="voiceEngineMoss" />
+    </SettingItem>
+
+    <!-- AI 音色只在 AI 模式下有意义，与机器音色选择器互为镜像 -->
+    <SettingItem
+      v-if="voiceEngineMoss"
+      title="AI 音色"
+      desc="本地 AI 语音的固定音色（相当于机器音色）；点喇叭试听示例句"
+    >
+      <Select v-model="settingStore.mossVoice" class="w-80!">
+        <Option v-for="p in MOSS_VOICE_PRESETS" :key="p.value" :label="p.label" :value="p.value">
+          <div class="flex justify-between items-center w-full">
+            <span class="truncate">{{ p.label }}</span>
+            <VolumeIcon :time="100" @click="previewMossVoice(p.value)" />
+          </div>
+        </Option>
+      </Select>
     </SettingItem>
 
     <div class="line"></div>
