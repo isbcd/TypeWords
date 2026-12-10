@@ -129,17 +129,32 @@ function previewTtsVoice(voiceName: string) {
       <Switch v-model="voiceEngineMoss" />
     </SettingItem>
 
-    <!-- AI 音色只在 AI 模式下有意义，与机器音色选择器互为镜像 -->
+    <!-- 音色：全页唯一选择器，固定在这个位置；切模式只换列表内容 -->
     <SettingItem
-      v-if="voiceEngineMoss"
-      title="AI 音色"
-      desc="本地 AI 语音的固定音色（相当于机器音色）；点喇叭试听示例句"
+      title="音色"
+      :desc="voiceEngineMoss ? 'AI 音色（本地离线合成）；点喇叭试听示例句' : '机器音色（系统/浏览器内置语音）；点喇叭试听示例句'"
     >
-      <Select v-model="settingStore.mossVoice" class="w-80!">
+      <Select v-if="voiceEngineMoss" v-model="settingStore.mossVoice" class="w-80!">
         <Option v-for="p in MOSS_VOICE_PRESETS" :key="p.value" :label="p.label" :value="p.value">
           <div class="flex justify-between items-center w-full">
             <span class="truncate">{{ p.label }}</span>
             <VolumeIcon :time="100" @click="previewMossVoice(p.value)" />
+          </div>
+        </Option>
+      </Select>
+      <Select
+        v-else
+        :key="ttsSelectKey"
+        v-model="currentTtsVoice"
+        :placeholder="ttsVoiceList.length ? $t('tts_select_placeholder') : $t('tts_no_voice_available')"
+        class="w-80!"
+      >
+        <Option v-for="voice in ttsVoiceList" :key="voice.name" :label="voice.name" :value="voice.name">
+          <div class="flex justify-between items-center w-full">
+            <span class="truncate">{{
+              voice.name + `（${voice.localService ? $t('tts_local_voice') : $t('tts_network_voice')}）`
+            }}</span>
+            <VolumeIcon :time="100" @click="previewTtsVoice(voice.name)" />
           </div>
         </Option>
       </Select>
@@ -178,31 +193,6 @@ function previewTtsVoice(voiceName: string) {
     <SettingItem v-if="showSpeedSubsInSections" :title="$t('sentence_speed')">
       <Slider v-model="settingStore.sentenceSoundSpeed" :step="0.1" :min="0.5" :max="3" showText showValue />
     </SettingItem>
-    <!-- 机器音色只在"机器语音"模式下有意义，AI 模式下整块隐藏 -->
-    <template v-if="!voiceEngineMoss">
-      <SettingItem :title="$t('tts_voice_setting_title')" :desc="$t('tts_voice_setting_desc')">
-        <Select
-          :key="ttsSelectKey"
-          v-model="currentTtsVoice"
-          :placeholder="ttsVoiceList.length ? $t('tts_select_placeholder') : $t('tts_no_voice_available')"
-          class="w-80!"
-        >
-          <Option v-for="voice in ttsVoiceList" :key="voice.name" :label="voice.name" :value="voice.name">
-            <div class="flex justify-between items-center w-full">
-              <span class="truncate">{{
-                voice.name + `（${voice.localService ? $t('tts_local_voice') : $t('tts_network_voice')}）`
-              }}</span>
-              <VolumeIcon :time="100" @click="previewTtsVoice(voice.name)" />
-            </div>
-          </Option>
-        </Select>
-      </SettingItem>
-      <div>{{ $t('tts_voice_preview_sentence') }}{{ exampleText }}</div>
-      <div v-if="!currentTtsVoice" class="text-sm text-orange-500 mt-1 mb-2">
-        {{ $t('tts_no_voice_warning') }}
-      </div>
-    </template>
-
     <!-- 文章音效 -->
     <div class="line"></div>
     <SettingItem :mainTitle="$t('article_sound_settings')" />
