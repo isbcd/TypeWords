@@ -11,8 +11,8 @@ export interface SettingState {
   wordSound: boolean
   wordSoundVolume: number
   wordSoundSpeed: number
-  voiceEngine: string // 发音引擎：'moss' = 本地 AI 语音（MOSS-TTS 离线合成），'system' = 系统语音/在线发音（原方式）
-  mossVoice: string // AI 音色预设（manifest builtin_voices 的 voice 名）；'auto' = 按文本中英文自动选
+  voiceEngine: string // 发音引擎：'system' = 系统语音/在线发音（原方式）；其他值 = 本地 AI 语音（Kokoro 离线合成）
+  aiVoice: string // AI 音色：KOKORO_VOICES 的 value（af_bella 美音女 / bm_fable 英音男）
   sentenceSoundVolume: number
   sentenceSoundSpeed: number
   wordReviewRatio: number // 单词复习比例
@@ -88,8 +88,8 @@ export const getDefaultSettingState = (): SettingState => ({
   wordSound: true,
   wordSoundVolume: 100,
   wordSoundSpeed: 1,
-  voiceEngine: 'moss',
-  mossVoice: 'auto',
+  voiceEngine: 'ai',
+  aiVoice: 'af_bella',
   sentenceSoundVolume: 100,
   sentenceSoundSpeed: 1,
   wordReviewRatio: 3,

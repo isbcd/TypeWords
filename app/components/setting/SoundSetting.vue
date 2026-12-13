@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { Option, Select, Slider, Switch, VolumeIcon } from '@/base'
-import { MOSS_VOICE_PRESETS } from '@/core/moss'
+import { KOKORO_VOICES } from '@/core/kokoro'
 import SettingItem from './SettingItem.vue'
 import SoundMasterControl from './SoundMasterControl.vue'
 import { useSettingStore } from '@/core/stores/setting.ts'
@@ -67,21 +67,19 @@ const currentTtsVoice = computed({
 
 const exampleText = 'How are you? I am fine, thank you. And you?'
 
-// ---- 发音引擎切换：本地 AI 语音（MOSS，离线）/ 系统语音（原方式）----
-const voiceEngineMoss = computed({
+// ---- 发音引擎切换：本地 AI 语音（Kokoro，离线）/ 系统语音（原方式）----
+const voiceEngineAi = computed({
   get: () => settingStore.voiceEngine !== 'system',
   set: (v: boolean) => {
-    settingStore.voiceEngine = v ? 'moss' : 'system'
+    settingStore.voiceEngine = v ? 'ai' : 'system'
     // 切回本地语音时若引擎还没加载（比如启动时选了系统语音跳过了预加载），这里补触发
-    if (v) import('@/core/moss').then(m => m.ensureMossLoaded().catch(() => {}))
+    if (v) import('@/core/kokoro').then(m => m.ensureKokoroLoaded().catch(() => {}))
   },
 })
 
 // ---- AI 音色试听：与真实发音同一条生成管线 ----
-function previewMossVoice(voiceName: string) {
-  import('@/core/moss').then(m =>
-    m.mossSpeak(exampleText, { voice: voiceName }),
-  )
+function previewAiVoice(voiceName: string) {
+  import('@/core/kokoro').then(m => m.kokoroSpeak(exampleText, { voice: voiceName }))
 }
 
 function previewTtsVoice(voiceName: string) {
@@ -124,21 +122,21 @@ function previewTtsVoice(voiceName: string) {
     <!-- 全局：语音生成方式（唯一引擎开关，管所有发音） -->
     <SettingItem
       title="语音生成方式（全局）"
-      desc="控制全部发音——单词、例句、课文：开＝AI 生成（本地 MOSS 模型离线合成）；关＝机器语音（系统/在线，原方式）"
+      desc="控制全部发音——单词、例句、课文：开＝AI 生成（本地 Kokoro 模型离线合成）；关＝机器语音（系统/在线，原方式）"
     >
-      <Switch v-model="voiceEngineMoss" />
+      <Switch v-model="voiceEngineAi" />
     </SettingItem>
 
     <!-- 音色：全页唯一选择器，固定在这个位置；切模式只换列表内容 -->
     <SettingItem
       title="音色"
-      :desc="voiceEngineMoss ? 'AI 音色（本地离线合成）；点喇叭试听示例句' : '机器音色（系统/浏览器内置语音）；点喇叭试听示例句'"
+      :desc="voiceEngineAi ? 'AI 音色（本地离线合成）；点喇叭试听示例句' : '机器音色（系统/浏览器内置语音）；点喇叭试听示例句'"
     >
-      <Select v-if="voiceEngineMoss" v-model="settingStore.mossVoice" class="w-80!">
-        <Option v-for="p in MOSS_VOICE_PRESETS" :key="p.value" :label="p.label" :value="p.value">
+      <Select v-if="voiceEngineAi" v-model="settingStore.aiVoice" class="w-80!">
+        <Option v-for="p in KOKORO_VOICES" :key="p.value" :label="p.label" :value="p.value">
           <div class="flex justify-between items-center w-full">
             <span class="truncate">{{ p.label }}</span>
-            <VolumeIcon :time="100" @click="previewMossVoice(p.value)" />
+            <VolumeIcon :time="100" @click="previewAiVoice(p.value)" />
           </div>
         </Option>
       </Select>

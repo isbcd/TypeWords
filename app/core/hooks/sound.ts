@@ -3,7 +3,7 @@ import { useSettingStore } from '../stores/setting'
 import { ref } from 'vue'
 
 import { ENV, PronunciationApi, SoundFileOptions } from '../config/env'
-import { mossIsReady, mossSpeak, mossCancel } from '../moss'
+import { kokoroIsReady, kokoroSpeak, kokoroCancel } from '../kokoro'
 import { Toast } from '@/base'
 
 /**
@@ -164,7 +164,7 @@ function getCachedWordAudio(): HTMLAudioElement | null {
 export function cancelWordPracticeAudio() {
   wordPlaybackGeneration++
   ttsPlaybackGeneration++
-  mossCancel()
+  kokoroCancel()
   if (typeof speechSynthesis !== 'undefined') {
     speechSynthesis.pause()
     speechSynthesis.cancel()
@@ -211,11 +211,11 @@ export function usePlayWordAudio() {
       }, 5000)
     }
     // console.log('playAudio-handle', handle, playbackRate)
-    // 本地语音优先（设置里切到「系统语音」则走原链路）：MOSS 引擎就绪时不再走在线发音 API
-    if (mossIsReady() && settingStore.voiceEngine !== 'system') {
+    // 本地语音优先（设置里切到「系统语音」则走原链路）：Kokoro 引擎就绪时不再走在线发音 API
+    if (kokoroIsReady() && settingStore.voiceEngine !== 'system') {
       onPlay?.()
-      mossSpeak(word, {
-        voice: settingStore.mossVoice,
+      kokoroSpeak(word, {
+        voice: settingStore.aiVoice,
         rate: playbackRate,
         volume: settingStore.wordSoundVolume / 100,
         onEnd: () => {
@@ -280,9 +280,9 @@ export function useTTsPlayAudio() {
     if (!text) return
     const generation = ++ttsPlaybackGeneration
     // 本地语音优先（设置里切到「系统语音」则走系统语音合成）
-    if (mossIsReady() && settingStore.voiceEngine !== 'system') {
-      mossSpeak(text, {
-        voice: settingStore.mossVoice,
+    if (kokoroIsReady() && settingStore.voiceEngine !== 'system') {
+      kokoroSpeak(text, {
+        voice: settingStore.aiVoice,
         rate: options.rate ?? settingStore.wordSoundSpeed,
         volume: options.volume ?? settingStore.wordSoundVolume / 100,
         onEnd: () => {
