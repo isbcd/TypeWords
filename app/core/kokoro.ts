@@ -78,10 +78,15 @@ async function loadEngine() {
   const adapter = await (navigator as any).gpu?.requestAdapter?.()
   const device = adapter ? 'webgpu' : 'wasm'
   const tts = await k.KokoroTTS.from_pretrained(MODEL_ID, { dtype: 'fp32', device })
+  // 预热：第一次合成要编译显卡程序，实测比之后慢约 1.8 秒（首词 2.2 秒、之后约 0.4 秒）。在就绪前静音合成一次，
+  // 这段时间发音仍走原有链路；就绪后用户点的第一个词就不再等这一下。与音色无关，用列表第一个即可。
+  const t1 = performance.now()
+  await tts.generate('Hello.', { voice: KOKORO_VOICES[0].value })
+  const warmSec = (performance.now() - t1) / 1000
   state = { tts }
   kokoroStatus.value = 'ready'
   console.info(
-    `[kokoro] 本地语音引擎就绪（${adapter ? 'WebGPU' : 'WebAssembly'}），加载用时 ${((performance.now() - t0) / 1000).toFixed(1)} 秒`,
+    `[kokoro] 本地语音引擎就绪（${adapter ? 'WebGPU' : 'WebAssembly'}），加载用时 ${((performance.now() - t0) / 1000).toFixed(1)} 秒（含预热 ${warmSec.toFixed(1)} 秒）`,
   )
 }
 
